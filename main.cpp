@@ -22,6 +22,7 @@
 using namespace motor;
 
 static constexpr int SR = 48000, FR = 480;
+static bool en = true;  // jezik: slovenski sistem dobi slovenščino, drugi angleščino
 static Engine eng; static std::mutex mx; static std::atomic<bool> quit{false};
 static FILE *rec = nullptr; static uint32_t recBytes = 0; static int recNo = 0; static std::string recName;
 
@@ -31,7 +32,7 @@ static void wavHead(FILE *f, uint32_t n) {
 }
 static void toggleRec() {
   if (rec) { wavHead(rec, recBytes); fclose(rec); rec = nullptr; return; }
-  for (;;) { recName = "motor_posnetek_" + std::to_string(++recNo) + ".wav"; FILE *t = fopen(recName.c_str(), "rb"); if (!t) break; fclose(t); }
+  for (;;) { recName = std::string(en ? "engine_recording_" : "motor_posnetek_") + std::to_string(++recNo) + ".wav"; FILE *t = fopen(recName.c_str(), "rb"); if (!t) break; fclose(t); }
   rec = fopen(recName.c_str(), "wb"); recBytes = 0; if (rec) wavHead(rec, 0);
 }
 static void fill(int16_t *o) {
@@ -73,7 +74,8 @@ static void audio() {
 #endif
 
 static float gas = 0, brak = 0, clu = 0, vol = .8f; static bool abox = true, tc = true, ad = false; static int mic = 0;
-static const char *MICS[4] = {"zunaj", "kabina", "pod pokrovom", "ob izpuhu"};
+static const char *T(const char *sl, const char *eng_) { return en ? eng_ : sl; }
+static const char *MICS[2][4] = {{"zunaj", "kabina", "pod pokrovom", "ob izpuhu"}, {"outside", "cabin", "engine bay", "exhaust"}};
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 static std::string pad(const char *s, int w) { int n = 0; for (const char *p = s; *p; p++) if ((*p & 0xC0) != 0x80) n++; std::string r = s; while (n++ < w) r += ' '; return r; }
@@ -84,21 +86,29 @@ static void draw() {
   float s[NSTATE]; int idx; { std::lock_guard<std::mutex> g(mx); memcpy(s, eng.state, sizeof s); idx = eng.index(); }
   const Spec &e = SPECS[idx]; std::string o = "\x1b[H"; char b[256];
   auto line = [&](const std::string &x) { o += "  " + x + "\x1b[K\r\n"; };
-  line("\x1b[1mVRSTNI RED VŽIGA\x1b[0m   zvok nastaja sproti, brez posnetkov"); line("");
+  line(T("\x1b[1mVRSTNI RED VŽIGA\x1b[0m   zvok nastaja sproti, brez posnetkov", "\x1b[1mENGINE SOUND SIMULATOR\x1b[0m   simulated live, no samples")); line("");
   for (int i = 0; i < 9; i++) {
-    std::string r; for (int k = 0; k < 2; k++) { int n = i + 9 * k; snprintf(b, sizeof b, "%s %2d  ", n == idx ? "\x1b[97;44m" : "", n + 1); r += b + pad(SPECS[n].name, 28) + "\x1b[0m   "; } line(r);
+    std::string r; for (int k = 0; k < 2; k++) { int n = i + 9 * k; snprintf(b, sizeof b, "%s %2d  ", n == idx ? "\x1b[97;44m" : "", n + 1); r += b + pad(T(SPECS[n].name, ENGLISH[n][0]), 28) + "\x1b[0m   "; } line(r);
   }
-  line(""); line(std::string("\x1b[36m") + e.desc + "\x1b[0m"); line("");
-  snprintf(b, sizeof b, "\x1b[1m%6.0f\x1b[0m vrt/min  ", s[0]); line(b + bar(s[0] / e.red, 48, s[0] > e.red * .93f ? "91" : "92"));
-  line("plin " + bar(s[7], 20, "92") + "  zavora " + bar(s[8], 10, "91") + "  sklopka " + bar(s[9], 8, "93"));
-  if (e.prop) snprintf(b, sizeof b, "propeler, %d kraki      %6.0f kW   %6.0f Nm   sesanje %.2f bar", (int)e.prop, s[2], s[3], s[4]);
-  else { char g[4] = "N"; if (s[5] > 0) snprintf(g, sizeof g, "%d", (int)s[5]); snprintf(b, sizeof b, "prestava \x1b[1m%s\x1b[0m  %4.0f km/h  %6.0f kW   %6.0f Nm   sesanje %.2f bar", g, s[1], s[2], s[3], s[4]); }
+  line(""); line(std::string("\x1b[36m") + T(e.desc, ENGLISH[idx][1]) + "\x1b[0m"); line("");
+  snprintf(b, sizeof b, "\x1b[1m%6.0f\x1b[0m %s  ", s[0], T("vrt/min", "rpm")); line(b + bar(s[0] / e.red, 48, s[0] > e.red * .93f ? "91" : "92"));
+  line(T("plin ", "gas ") + bar(s[7], 20, "92") + T("  zavora ", "  brake ") + bar(s[8], 10, "91") + T("  sklopka ", "  clutch ") + bar(s[9], 8, "93"));
+  if (e.prop) snprintf(b, sizeof b, T("propeler, %d kraki      %6.0f kW   %6.0f Nm   sesanje %.2f bar", "propeller, %d blades   %6.0f kW   %6.0f Nm   manifold %.2f bar"), (int)e.prop, s[2], s[3], s[4]);
+  else { char g[4] = "N"; if (s[5] > 0) snprintf(g, sizeof g, "%d", (int)s[5]); snprintf(b, sizeof b, T("prestava \x1b[1m%s\x1b[0m  %4.0f km/h  %6.0f kW   %6.0f Nm   sesanje %.2f bar", "gear \x1b[1m%s\x1b[0m  %4.0f km/h  %6.0f kW   %6.0f Nm   manifold %.2f bar"), g, s[1], s[2], s[3], s[4]); }
   line(b);
-  snprintf(b, sizeof b, "menjalnik %s   zdrs %s   mikrofon %s   glasnost %d%%", abox ? "samodejni" : "ročni", tc ? "nadzorovan" : "prost", MICS[mic], (int)(vol * 100 + .5f)); line(b);
-  std::string st = s[6] == 2 ? "\x1b[92mmotor teče\x1b[0m" : s[6] == 1 ? "\x1b[93mzaganjam ...\x1b[0m" : "\x1b[90mmotor je ugasnjen, pritisni E\x1b[0m"; if (ad) st += "   \x1b[96mvozi sam\x1b[0m"; if (rec) st += "   \x1b[91m● snemam " + recName + "\x1b[0m"; if (!audioOk) st += "   \x1b[91mni zvočne naprave\x1b[0m"; line(st);
-  line(""); line("\x1b[1mE\x1b[0m vžig   \x1b[1mW/↑\x1b[0m plin   \x1b[1mS/↓\x1b[0m zavora   \x1b[1mV\x1b[0m sklopka   \x1b[1mpreslednica\x1b[0m pohodi plin   \x1b[1m0-9\x1b[0m drži plin");
-  line("\x1b[1mX/Z\x1b[0m prestava gor/dol   \x1b[1mG\x1b[0m menjalnik   \x1b[1mT\x1b[0m nadzor zdrsa   \x1b[1mA\x1b[0m vozi sam");
-  line("\x1b[1m← →\x1b[0m motor   \x1b[1mC\x1b[0m mikrofon   \x1b[1mR\x1b[0m snemaj v WAV   \x1b[1m+/-\x1b[0m glasnost   \x1b[1mQ\x1b[0m izhod"); o += "\x1b[J";
+  snprintf(b, sizeof b, T("menjalnik %s   zdrs %s   mikrofon %s   glasnost %d%%", "gearbox %s   traction control %s   mic %s   volume %d%%"), abox ? T("samodejni", "automatic") : T("ročni", "manual"), tc ? T("nadzorovan", "on") : T("prost", "off"), MICS[en][mic], (int)(vol * 100 + .5f)); line(b);
+  std::string st = s[6] == 2 ? T("\x1b[92mmotor teče\x1b[0m", "\x1b[92mengine running\x1b[0m") : s[6] == 1 ? T("\x1b[93mzaganjam ...\x1b[0m", "\x1b[93mstarting ...\x1b[0m") : T("\x1b[90mmotor je ugasnjen, pritisni E\x1b[0m", "\x1b[90mengine off, press E\x1b[0m"); if (ad) st += T("   \x1b[96mvozi sam\x1b[0m", "   \x1b[96mauto-drive\x1b[0m"); if (rec) st += T("   \x1b[91m● snemam ", "   \x1b[91m● recording ") + recName + "\x1b[0m"; if (!audioOk) st += T("   \x1b[91mni zvočne naprave\x1b[0m", "   \x1b[91mno audio device\x1b[0m"); line(st);
+  line("");
+  if (en) {
+    line("\x1b[1mE\x1b[0m ignition   \x1b[1mW/↑\x1b[0m throttle   \x1b[1mS/↓\x1b[0m brake   \x1b[1mV\x1b[0m clutch   \x1b[1mSpace\x1b[0m blip   \x1b[1m0-9\x1b[0m hold throttle");
+    line("\x1b[1mX/Z\x1b[0m gear up/down   \x1b[1mG\x1b[0m gearbox   \x1b[1mT\x1b[0m traction control   \x1b[1mA\x1b[0m auto-drive   \x1b[1mL\x1b[0m slovensko");
+    line("\x1b[1m← →\x1b[0m engine   \x1b[1mC\x1b[0m mic   \x1b[1mR\x1b[0m record WAV   \x1b[1m+/-\x1b[0m volume   \x1b[1mQ\x1b[0m quit");
+  } else {
+    line("\x1b[1mE\x1b[0m vžig   \x1b[1mW/↑\x1b[0m plin   \x1b[1mS/↓\x1b[0m zavora   \x1b[1mV\x1b[0m sklopka   \x1b[1mpreslednica\x1b[0m pohodi plin   \x1b[1m0-9\x1b[0m drži plin");
+    line("\x1b[1mX/Z\x1b[0m prestava gor/dol   \x1b[1mG\x1b[0m menjalnik   \x1b[1mT\x1b[0m nadzor zdrsa   \x1b[1mA\x1b[0m vozi sam   \x1b[1mL\x1b[0m English");
+    line("\x1b[1m← →\x1b[0m motor   \x1b[1mC\x1b[0m mikrofon   \x1b[1mR\x1b[0m snemaj v WAV   \x1b[1m+/-\x1b[0m glasnost   \x1b[1mQ\x1b[0m izhod");
+  }
+  o += "\x1b[J";
   fwrite(o.data(), 1, o.size(), stdout); fflush(stdout);
 }
 
@@ -107,7 +117,7 @@ static void key(int k) {  // enkratni pritiski
   if (k >= 'A' && k <= 'Z') k += 32;
   if (k >= '0' && k <= '9') { C(HOLD, k == '0' ? 0 : (k - '0') / 9.f); return; }
   switch (k) {
-    case 'q': quit = true; break; case ' ': C(BLIP, 1); break;
+    case 'q': quit = true; break; case 'l': en = !en; break; case ' ': C(BLIP, 1); break;
     case 'e': { bool on = eng.state[6] > 0; if (on && ad) { ad = false; C(AUTODRIVE, 0); } C(IGNITION, on ? 0 : 1); break; }
     case 'x': C(GEAR_UP, 1); break; case 'z': C(GEAR_DOWN, 1); break;
     case 'g': abox = !abox; C(AUTOBOX, abox); break; case 't': tc = !tc; C(TRACTION, tc); break;
@@ -123,10 +133,17 @@ static void pedals(float a, float b, float c) {
   if (c != clu) C(CLUTCH, clu = c);
 }
 
-int main() {
+int main(int argc, char **argv) {
+#ifdef _WIN32
+  en = PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_SLOVENIAN;
+#else
+  const char *lc = getenv("LC_ALL"); if (!lc || !*lc) lc = getenv("LC_MESSAGES"); if (!lc || !*lc) lc = getenv("LANG");
+  en = !lc || strncmp(lc, "sl", 2) != 0;
+#endif
+  for (int i = 1; i < argc; i++) { if (!strcmp(argv[i], "--en")) en = true; else if (!strcmp(argv[i], "--sl")) en = false; }
   eng.init(SR);
 #ifdef _WIN32
-  SetConsoleOutputCP(65001); SetConsoleTitleW(L"Simulator zvoka motorjev");
+  SetConsoleOutputCP(65001); SetConsoleTitleW(en ? L"Engine sound simulator" : L"Simulator zvoka motorjev");
   HANDLE in = GetStdHandle(STD_INPUT_HANDLE), out = GetStdHandle(STD_OUTPUT_HANDLE); DWORD m0 = 0, m1 = 0;
   GetConsoleMode(out, &m1); SetConsoleMode(out, m1 | ENABLE_VIRTUAL_TERMINAL_PROCESSING | ENABLE_PROCESSED_OUTPUT);
   GetConsoleMode(in, &m0); SetConsoleMode(in, ENABLE_EXTENDED_FLAGS | ENABLE_PROCESSED_INPUT);

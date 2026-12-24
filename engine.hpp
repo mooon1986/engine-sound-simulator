@@ -77,6 +77,28 @@ static const Spec SPECS[NENG] = {
   {0,60,120,180,240,300,360,420,480,540,600,660},ALT,OWN,.22f,62,.1f,.12f,150,2,0,.12f,150,0,1.f,0,.8f,false,1.2f,11.f,0,.5f,1,0,{0},4,.3f,.8f,1},
 };
 
+// Angleška imena in opisi, v istem vrstnem redu kot SPECS.
+static const char *const ENGLISH[NENG][2] = {
+ {"American V8","5.7 L, cross-plane crank, uneven rumble from both banks"},
+ {"Supercharged V8","6.2 L, mechanical supercharger with its typical whine"},
+ {"Flat-plane V8","4.5 L, even firing, high revs"},
+ {"Exotic V10","5.2 L, even firing, two banks of five cylinders"},
+ {"Grand tourer V12","6.5 L, smooth and full, six cylinders per bank"},
+ {"Grand Prix V10","3.0 L, Formula car from around 2000, 18,500 rpm"},
+ {"Air-cooled flat six","3.6 L, six horizontal cylinders, fan noise"},
+ {"Turbo straight six","3.0 L, turbocharger, blow-off when you lift"},
+ {"Rally five-cylinder","2.1 L turbo, fires every 144 degrees, raspy voice"},
+ {"Hot hatch four","2.0 L, four cylinders, loves to rev"},
+ {"Turbo boxer four","2.5 L, unequal-length headers, pulsing rumble"},
+ {"Twin-rotor rotary","1.3 L, no pistons, buzzing and popping"},
+ {"Cruiser V-twin","1.8 L, 45 degree angle, uneven gallop"},
+ {"Superbike four","1.0 L, four cylinders, 14,000 rpm"},
+ {"Two-stroke dirt bike","250 cc, single cylinder, tuned expansion chamber"},
+ {"Semi-truck diesel six","12.9 L, turbo diesel, hard clatter"},
+ {"Radial aircraft engine","29.9 L, nine cylinders in a star, propeller"},
+ {"Fighter plane V12","27 L, short exhaust stubs, supercharger, propeller"},
+};
+
 struct Rng {
   uint32_t s = 0x9E3779B9u;
   float uni() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (s >> 8) * (1.f / 16777216.f); }

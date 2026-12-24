@@ -8,4 +8,6 @@
 
 Samo program za Linux: `g++ -std=c++17 -O2 -ffast-math main.cpp -o simulator -ldl -lpthread`
 
+Jezik sledi sistemu, določiš ga lahko z `--sl` ali `--en`, med delom pa ga menja tipka L.
+
 Posnetki (tipka R) se shranijo kot WAV v mapo, iz katere je program zagnan.
