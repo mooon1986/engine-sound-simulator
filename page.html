@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="sl"><head><meta charset="utf-8">
+<title>Simulator zvoka motorjev</title>
+<meta name="claude:search" content="Simulator zvoka motorjev v slovenščini: 18 motorjev, od ameriškega V8 do dirkaškega V10, dizla in letalskega V12. Zvok se računa sproti iz fizike motorja, brez posnetkov. Uporabnik izbere motor, ga prižge, dodaja plin, menja prestave in gleda merilnik vrtljajev ter gibanje batov. Engine sound simulator, rdeča plošča z velikim merilnikom.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600&family=Saira+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#c4261d,#4a0f0c);--deep:light-dark(#9c1912,#330806);--ink:#fff;--dial:light-dark(#f6f1e7,#e6dccb);--black:#17120f;--hot:#ffd23c;--line:light-dark(#e2675f,#8a2f29)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Saira,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,3vw) 32px}
+h1{font:700 clamp(30px,4.4vw,44px)/1.05 "Saira Condensed","Arial Narrow",sans-serif;margin:0}
+h2{font:600 24px/1.1 "Saira Condensed","Arial Narrow",sans-serif;margin:0 0 10px}
+p{margin:6px 0 0;max-width:68ch}
+.panel{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px 32px;align-items:center;margin:14px 0 18px}
+#dial{width:100%;max-width:460px;display:block;margin:auto}
+#dial text{font-family:"Saira Condensed","Arial Narrow",sans-serif;fill:var(--black);text-anchor:middle}
+#nm{font:700 clamp(28px,3.6vw,40px)/1.05 "Saira Condensed","Arial Narrow",sans-serif}
+#cyl{width:100%;height:190px;display:block;margin:12px 0}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+dt{font-size:14px}dd{margin:0;font:600 24px/1.1 "Saira Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:500 16px/1.2 Saira,"Segoe UI",sans-serif;min-height:44px;border:0;border-radius:6px;padding:8px 14px;background:var(--deep);color:#fff;cursor:pointer;touch-action:manipulation}
+button:hover{background:color-mix(in srgb,var(--deep),#000 18%)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button[aria-pressed=true]{background:var(--dial);color:var(--black)}
+#go{background:var(--hot);color:var(--black);font-weight:600;font-size:18px;min-height:56px}
+.drive{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.drive button{min-height:56px;user-select:none;-webkit-user-select:none;touch-action:none}
+.drive button.on{background:var(--dial);color:var(--black)}
+.set{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 26px}
+.set label{display:flex;gap:10px;align-items:center}
+input[type=range]{accent-color:var(--hot);height:44px;width:min(240px,48vw)}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 24px}
+#list button{text-align:left}
+#msg{min-height:24px}
+kbd{font:600 15px Saira,"Segoe UI",sans-serif;background:var(--dial);color:var(--black);border-radius:4px;padding:1px 7px}
+.keys{display:flex;flex-wrap:wrap;gap:8px 20px}
+@media(max-width:760px){.panel{grid-template-columns:minmax(0,1fr)}#dial{max-width:330px}.drive{grid-template-columns:repeat(3,minmax(0,1fr))}#list{grid-template-columns:repeat(2,minmax(0,1fr))}#cyl{height:150px}}
+@media(max-width:420px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main>
+<h1>Simulator zvoka motorjev</h1>
+<p>Vsak zvok nastane sproti iz izračuna tlaka v valjih in valov v izpuhu. Posnetkov ni.</p>
+<section class="panel">
+<svg id="dial" viewBox="0 0 400 400" role="img" aria-label="Merilnik vrtljajev"></svg>
+<div><div id="nm">Eksotični V10</div><div id="ds">&nbsp;</div>
+<canvas id="cyl" role="img" aria-label="Gibanje batov in vžigi v valjih"></canvas>
+<dl><div><dt>Moč</dt><dd id="kw">0 kW</dd></div><div><dt>Navor</dt><dd id="tq">0 Nm</dd></div><div><dt>Tlak sesanja</dt><dd id="mp">1,01 bar</dd></div><div><dt>Glasnost</dt><dd id="vv">80 %</dd></div></dl></div>
+</section>
+<div class="drive"><button id="go">Zaženi motor</button><button id="gas">Plin</button><button id="brake">Zavora</button><button id="dn">Prestava dol</button><button id="up">Prestava gor</button><button id="auto" aria-pressed="false">Vozi sam</button></div>
+<div id="msg" role="status"></div>
+<div class="set">
+<label for="hold">Drži plin <input type="range" id="hold" min="0" max="100" value="0"></label>
+<label for="vol">Glasnost <input type="range" id="vol" min="0" max="100" value="80"></label>
+<label for="mic">Mikrofon <select id="mic"><option value="0">zunaj</option><option value="1">v kabini</option><option value="2">pod pokrovom</option><option value="3">ob izpuhu</option></select></label>
+<button id="abox" aria-pressed="true">Samodejni menjalnik</button><button id="tc" aria-pressed="true">Nadzor zdrsa</button><button id="rec" aria-pressed="false">Snemaj</button></div>
+<h2>Izberi motor</h2><div id="list"></div>
+<h2>Tipke</h2><div class="keys"><span><kbd>E</kbd> vžig</span><span><kbd>W</kbd> <kbd>↑</kbd> plin</span><span><kbd>S</kbd> <kbd>↓</kbd> zavora</span><span><kbd>V</kbd> sklopka</span><span><kbd>preslednica</kbd> pohodi plin</span><span><kbd>0</kbd> do <kbd>9</kbd> drži plin</span><span><kbd>X</kbd> <kbd>Z</kbd> prestava gor, dol</span><span><kbd>A</kbd> vozi sam</span><span><kbd>←</kbd> <kbd>→</kbd> drug motor</span><span><kbd>G</kbd> menjalnik</span><span><kbd>T</kbd> nadzor zdrsa</span><span><kbd>C</kbd> mikrofon</span></div>
+</main>
+<script>
+// Prevedeno jedro iz C++ (engine.hpp + wasm.cpp).
+const WASM="@@WASM@@";
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const C={GAS:0,BRAKE:1,CLUTCH:2,HOLD:3,UP:4,DOWN:5,ABOX:6,TC:7,IGN:8,AUTO:9,MIC:10,VOL:11,BLIP:12};
+// Teče v zvočni niti (AudioWorklet), po potrebi pa kar na strani.
+function makeSynth(mod,sr){
+  const x=new WebAssembly.Instance(mod,{}).exports;x._initialize&&x._initialize();x.init(sr);
+  return{x,cmd(c){c[0]==='sel'?x.select(c[1]):x.ctl(c[0],c[1])},
+    fill(L,R){const n=L.length;for(let o=0;o<n;o+=1024){const m=Math.min(1024,n-o),p=x.render(m),b=new Float32Array(x.memory.buffer,p,m*2);for(let i=0;i<m;i++){L[o+i]=b[2*i];R[o+i]=b[2*i+1]}}},
+    state(){return Array.from(new Float32Array(x.memory.buffer,x.state(),64))}}
+}
+const WORK=`${makeSynth};registerProcessor('motor',class extends AudioWorkletProcessor{constructor(o){super();this.n=0;this.q=[];this.port.onmessage=e=>{const d=e.data;if(d.wasm){this.s=makeSynth(new WebAssembly.Module(d.wasm),sampleRate);this.port.postMessage('ok')}else if(this.s)this.s.cmd(d)}}
+process(i,o){if(!this.s)return true;const L=o[0][0],R=o[0][1]||new Float32Array(L.length);this.s.fill(L,R);if(++this.n%6===0)this.port.postMessage({st:this.s.state()});return true}});`;
+const bytes=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+let info=[],sel=3,st=new Array(64).fill(0),ctx,send=()=>{},ready=null,lib,out;
+const sl=(v,d=0)=>v.toLocaleString('sl-SI',{minimumFractionDigits:d,maximumFractionDigits:d});
+const say=t=>$('msg').textContent=t;
+async function boot(){
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();out=ctx.createGain();out.connect(ctx.destination);
+  const got=d=>{if(d.st)st=d.st};
+  try{
+    const u=URL.createObjectURL(new Blob([WORK],{type:'text/javascript'}));
+    await ctx.audioWorklet.addModule(u);
+    const n=new AudioWorkletNode(ctx,'motor',{numberOfInputs:0,outputChannelCount:[2]});
+    await new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('zvočna nit se ne odzove')),4000);n.onprocessorerror=no;n.port.onmessage=e=>{if(e.data==='ok'){clearTimeout(t);ok()}else got(e.data)};n.port.postMessage({wasm:bytes.buffer.slice(0)});n.connect(out)});
+    send=m=>n.port.postMessage(m);
+  }catch(e){
+    console.warn('AudioWorklet ni na voljo:',e);
+    const s=makeSynth(lib,ctx.sampleRate),n=ctx.createScriptProcessor(1024,0,2);window.motorNode=n;
+    n.onaudioprocess=e=>{const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1);s.fill(L,R);got({st:s.state()})};
+    n.connect(out);send=m=>s.cmd(m);
+  }
+  send(['sel',sel]);send([C.ABOX,+(on('abox'))]);send([C.TC,+on('tc')]);send([C.MIC,+$('mic').value]);send([C.VOL,$('vol').value/100]);
+}
+const on=i=>$(i).getAttribute('aria-pressed')==='true',set=(i,v)=>$(i).setAttribute('aria-pressed',v);
+let want=false,lastIgn=0;
+async function start(){if(!lib)return;try{await(ready??=boot())}catch(e){ready=null;say('Zvoka ni bilo mogoče zagnati: '+e.message);return false}ctx.resume();return true}
+async function ign(v){if(!await start())return;want=v;lastIgn=performance.now();send([C.IGN,+v]);if(!v&&on('auto')){set('auto',false);send([C.AUTO,0])}if(v)st[6]||(st[6]=1);say(v?'Pritisni in drži Plin, ali izberi Vozi sam.':'')}
+async function pick(i){sel=(i+info.length)%info.length;lastIgn=performance.now();face();if(ready){await ready;send(['sel',sel]);if(want||on('auto'))send([C.IGN,1])}}
+async function auto(){const v=!on('auto');if(!await start())return;set('auto',v);want=want||v;lastIgn=performance.now();send([C.AUTO,+v]);say(v?'Motor vozi sam: ogrevanje, pospeševanje, menjavanje in zaviranje.':'')}
+const tell=(k,v)=>ready&&ready.then(()=>send([k,v]));
+function pedal(id,k){const b=$(id),f=v=>{b.classList.toggle('on',!!v);tell(k,v)};b.addEventListener('pointerdown',async e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(k===C.GAS&&!want)await ign(true);if(b.hasPointerCapture(e.pointerId))f(1)});for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,()=>f(0));
+  b.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();e.stopPropagation();f(1)}});b.addEventListener('keyup',()=>f(0));return f}
+const gas=pedal('gas',C.GAS),brake=pedal('brake',C.BRAKE);
+$('go').onclick=()=>ign(!(want&&st[6]>0));
+$('up').onclick=()=>tell(C.UP,1);$('dn').onclick=()=>tell(C.DOWN,1);$('auto').onclick=auto;
+const tog=(i,k)=>{set(i,!on(i));tell(k,+on(i))};
+$('abox').onclick=()=>tog('abox',C.ABOX);$('tc').onclick=()=>tog('tc',C.TC);
+$('mic').onchange=()=>tell(C.MIC,+$('mic').value);
+$('hold').oninput=()=>tell(C.HOLD,$('hold').value/100);
+$('vol').oninput=()=>{tell(C.VOL,$('vol').value/100);$('vv').textContent=$('vol').value+' %'};
+// Snemanje: stran lahko shrani webm ali mp4, WAV zna program za Windows.
+let mr=null,timer=0;
+const stopRec=()=>mr&&mr.state==='recording'&&mr.stop();
+async function save(blob,ext){
+  const d=await window.claude?.use?.('downloads');if(!d)return say('Shranjevanje tukaj ni na voljo. Snemaš lahko v programu za Windows s tipko R.');
+  try{await d.save({filename:info[sel].name.toLowerCase().replace(/[^a-z0-9čšž]+/g,'-')+'.'+ext,data:blob});say('Posnetek je shranjen.')}catch(e){say('Posnetek ni bil shranjen.')}
+}
+$('rec').onclick=async()=>{
+  if(mr&&mr.state==='recording')return stopRec();if(!await start())return;
+  const type=['audio/webm','audio/mp4'].find(x=>window.MediaRecorder&&MediaRecorder.isTypeSupported(x));if(!type)return say('Ta brskalnik ne zna snemati zvoka.');
+  const parts=[],tap=ctx.createMediaStreamDestination();out.connect(tap);mr=new MediaRecorder(tap.stream,{mimeType:type,audioBitsPerSecond:192000});
+  mr.ondataavailable=e=>parts.push(e.data);
+  mr.onstop=()=>{clearTimeout(timer);out.disconnect(tap);set('rec',false);$('rec').textContent='Snemaj';save(new Blob(parts,{type}),type.split('/')[1])};
+  mr.start();timer=setTimeout(stopRec,120000);set('rec',true);$('rec').textContent='Ustavi in shrani';say('Snemam, največ dve minuti.')
+};
+// Tipkovnica
+const down={};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat&&!/^Arrow| /.test(e.key))return;const tag=e.target.tagName;if(tag==='SELECT'||tag==='INPUT'&&/^Arrow/.test(e.key))return;
+  const k=e.key.toLowerCase();if(k===' '&&tag==='BUTTON')return;
+  if(/^arrow| /.test(k))e.preventDefault();if(e.repeat||down[k])return;down[k]=1;
+  if(k==='w'||k==='arrowup'){if(!want)ign(true);gas(1)}else if(k==='s'||k==='arrowdown')brake(1);else if(k==='v')tell(C.CLUTCH,1);else if(k===' ')tell(C.BLIP,1);
+  else if(k==='e')$('go').click();else if(k==='x')tell(C.UP,1);else if(k==='z')tell(C.DOWN,1);else if(k==='a')auto();else if(k==='g')$('abox').click();else if(k==='t')$('tc').click();
+  else if(k==='c'){$('mic').value=(+$('mic').value+1)%4;$('mic').onchange()}else if(k==='arrowleft')pick(sel-1);else if(k==='arrowright')pick(sel+1);
+  else if(/^\d$/.test(k)){$('hold').value=k/9*100;tell(C.HOLD,k/9)}});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();delete down[k];if(k==='w'||k==='arrowup')gas(0);if(k==='s'||k==='arrowdown')brake(0);if(k==='v')tell(C.CLUTCH,0)});
+addEventListener('blur',()=>{for(const k in down)delete down[k];gas(0);brake(0);tell(C.CLUTCH,0)});
+// Merilnik
+let top_=9000,shown=0;
+const pt=(a,r)=>[200+r*Math.sin(a),200-r*Math.cos(a)],ang=v=>(-130+260*v/top_)*Math.PI/180;
+function face(){
+  const e=info[sel];$('nm').textContent=e.name;$('ds').textContent=e.desc;
+  [...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===sel));
+  const step=e.red>12000?2000:e.red>3600?1000:500,div=e.red>3600?1000:100;top_=Math.ceil(e.red*1.06/step)*step;
+  let g='<circle cx="200" cy="200" r="196" fill="var(--black)"/><circle cx="200" cy="200" r="184" fill="var(--dial)"/>';
+  const [x0,y0]=pt(ang(e.red),163),[x1,y1]=pt(ang(top_),163);g+=`<path d="M${x0} ${y0}A163 163 0 0 1 ${x1} ${y1}" fill="none" stroke="#d3261c" stroke-width="18"/>`;
+  for(let v=0;v<=top_+1;v+=step/5){const M=Math.round(v/(step/5))%5===0,a=ang(v),[a1,b1]=pt(a,172),[a2,b2]=pt(a,M?150:161);g+=`<path d="M${a1} ${b1}L${a2} ${b2}" stroke="var(--black)" stroke-width="${M?5:2}"/>`;if(M){const[c,d]=pt(a,128);g+=`<text x="${c}" y="${d+10}" font-size="30" font-weight="600">${sl(v/div)}</text>`}}
+  g+=`<text x="200" y="112" font-size="16">${div===1000?'1000':'100'} vrt/min</text><text id="gr" x="200" y="292" font-size="58" font-weight="700">N</text><text id="sp" x="200" y="322" font-size="24" font-weight="600"></text><text id="rp" x="200" y="350" font-size="19"></text>
+  <g id="nd"><path d="M194 226L198 52L202 52L206 226Z" fill="#d3261c"/></g><circle cx="200" cy="200" r="20" fill="var(--black)"/>`;
+  $('dial').innerHTML=g;
+}
+// Bati in vžigi
+const cv=$('cyl'),g2=cv.getContext('2d');
+function pistons(){
+  const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  g2.setTransform(d,0,0,d,0,0);g2.clearRect(0,0,w,h);const e=info[sel],n=e.cyl,gap=n>8?6:10,cw=Math.min(64,(w-gap*(n-1))/n),x0=(w-(cw*n+gap*(n-1)))/2;
+  for(let i=0;i<n;i++){const o=16+i*4,x=x0+i*(cw+gap),live=st[6]>0,pos=live?st[o]:(1-Math.cos(2*Math.PI*(e.cycle===360?1:2)*i/n))/2,p=live?st[o+1]:1,b=st[o+2],H=h-8,ph=H*.3,y=4+8+(H-ph-12)*pos;
+    g2.fillStyle='#17120f';g2.beginPath();g2.roundRect(x,4,cw,H,5);g2.fill();
+    const f=Math.min(1,p/70);g2.fillStyle=b>0&&b<1.01&&p>8?`rgb(255,${Math.round(120+135*f)},${Math.round(30+140*f)})`:`rgb(${50+Math.round(60*f)},${34+Math.round(20*f)},${30})`;g2.fillRect(x+4,8,cw-8,y-8);
+    g2.fillStyle='#d9d2c6';g2.fillRect(x+4,y,cw-8,ph);g2.fillStyle='#8f887d';g2.fillRect(x+4,y+6,cw-8,3);g2.fillRect(x+4,y+13,cw-8,3);
+    g2.fillStyle='#6d665d';g2.fillRect(x+cw/2-3,y+ph,6,Math.max(0,h-8-y-ph))}
+}
+let last=0;
+function frame(){
+  requestAnimationFrame(frame);if(!info.length)return;
+  const r=st[6]>0||st[0]>1?st[0]:0;shown+=(r-shown)*.45;
+  $('nd').setAttribute('transform',`rotate(${Math.min(134,-130+260*shown/top_)} 200 200)`);
+  pistons();const t=performance.now();if(t-last<90)return;last=t;
+  const e=info[sel];$('gr').textContent=e.prop?e.prop+'×':st[5]>0?st[5]:'N';$('sp').textContent=e.prop?'propeler':sl(st[1])+' km/h';$('rp').textContent=sl(Math.round(r/10)*10)+' vrt/min';
+  $('kw').textContent=sl(st[2])+' kW';$('tq').textContent=sl(st[3])+' Nm';$('mp').textContent=sl(st[4]||1.01,2)+' bar';
+  if(want&&st[6]===0&&ready&&t-lastIgn>5000)want=false;
+  $('go').textContent=want?'Ugasni motor':'Zaženi motor';
+}
+WebAssembly.compile(bytes).then(m=>{lib=m;const x=makeSynth(m,48000).x,dec=new TextDecoder(),str=p=>{const u=new Uint8Array(x.memory.buffer);let q=p;while(u[q])q++;return dec.decode(u.slice(p,q))};
+  for(let i=0;i<x.count();i++)info.push({name:str(x.name(i)),desc:str(x.desc(i)),cyl:x.cyls(i),cycle:x.cycle(i),red:x.red(i),prop:x.prop(i)});
+  info.forEach((e,i)=>{const b=document.createElement('button');b.textContent=e.name;b.onclick=()=>pick(i);$('list').append(b)});face();frame()
+}).catch(e=>say('Jedra ni bilo mogoče naložiti: '+e.message));
+}
+</script></body></html>
